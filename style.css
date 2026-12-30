@@ -1,0 +1,90 @@
+/* Colors come from a stained tissue slide: eosin pink ground, hematoxylin violet ink, auramine yellow marker. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#fff,#1b1130);--ink:light-dark(#2c1852,#f6eafa);--soft:light-dark(#6a5788,#bfaed6);
+  --line:light-dark(#e4dbee,#3d2c5e);--pink:light-dark(#f4b8cb,#4a2050);--panel:light-dark(#fbeef3,#281a45);
+  --strong:light-dark(#4a2a8c,#cdb4ff);--onstrong:light-dark(#fff,#1b1130);--mark:#ffd02e;
+  --good:light-dark(#0b6b4f,#7fe0bd);--bad:light-dark(#b3123f,#ff9db5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,p,ol,ul{margin:0}
+h1{font-size:clamp(30px,6vw,48px);line-height:1.08;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+h2{font-size:24px;line-height:1.2;font-weight:700}
+h3{font-size:17px;font-weight:700}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--mark);outline-offset:2px;box-shadow:0 0 0 2px #2c1852}
+main{outline:0;min-height:70vh}
+header,.wrap,footer{padding-inline:max(16px,calc((100% - 1120px)/2))}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;background:var(--pink)}
+header a{text-decoration:none;min-height:48px;display:inline-flex;align-items:center}
+.home{font-weight:700}
+nav{display:flex;gap:18px}
+nav a{border-block:3px solid transparent}
+nav a[aria-current]{border-bottom-color:var(--ink);font-weight:500}
+footer{padding-block:28px 40px;border-top:1px solid var(--line);color:var(--soft);font-size:14px}
+footer p{max-width:75ch}
+
+button,.btn{font:500 16px/1.2 Rubik,system-ui,sans-serif;min-height:48px;padding:12px 20px;border-radius:24px;border:2px solid var(--strong);background:none;color:var(--strong);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.main{background:var(--strong);color:var(--onstrong)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.soft{color:var(--soft)}
+.stack>*+*{margin-top:18px}
+.wrap{padding-block:32px 48px}
+
+.hero{background:var(--pink);padding-block:28px 36px}
+.hero .in{display:grid;gap:28px;align-items:center}
+.hero .lead{font-size:17px;max-width:46ch;margin-block:14px 22px}
+.path{width:100%;display:block;overflow:visible}
+.path .track{fill:none;stroke:var(--bg);stroke-width:14;stroke-linecap:round;stroke-linejoin:round}
+.path .done-track{fill:none;stroke:var(--strong);stroke-width:14;stroke-linecap:round;stroke-linejoin:round}
+.path circle{fill:var(--bg);stroke:var(--strong);stroke-width:3}
+.path text{fill:var(--ink);font:500 14px Rubik,system-ui,sans-serif;text-anchor:middle;pointer-events:none}
+.path .done circle{fill:var(--strong)}.path .done text{fill:var(--onstrong)}
+.path .next circle{fill:var(--mark);stroke:#2c1852}.path .next text{fill:#2c1852;font-weight:700}
+.path .label{text-anchor:start;font-weight:700;font-size:15px}
+.path a:focus-visible{outline:none}.path a:focus-visible circle{stroke:#2c1852;stroke-width:6}
+
+.course{padding-block:8px 28px}
+.course .top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 20px;padding-bottom:10px;border-bottom:3px solid var(--strong)}
+.course ol{list-style:none;padding:0}
+.course li a{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;min-height:56px;padding-block:8px;border-bottom:1px solid var(--line);text-decoration:none}
+.course li a:hover .t{text-decoration:underline}
+.num{width:34px;height:34px;border-radius:50%;border:2px solid var(--strong);display:grid;place-items:center;font-weight:500;font-size:14px}
+.num.done{background:var(--strong);color:var(--onstrong)}
+.meta{font-size:14px;color:var(--soft);text-align:end;font-variant-numeric:tabular-nums}
+input,textarea,select{font:400 16px/1.5 Rubik,system-ui,sans-serif;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:10px;padding:10px 14px;width:100%;min-height:48px}
+input[type=checkbox]{width:24px;height:24px;min-height:0;padding:0;accent-color:var(--strong);flex:none}
+label.check{display:flex;gap:12px;align-items:center;min-height:48px}
+textarea{min-height:180px;resize:vertical}
+
+.lecture{display:grid;gap:28px}
+.video{aspect-ratio:16/9;width:100%;border:0;background:#1b1130;border-radius:4px;display:block}
+a.video{display:grid;place-items:center;align-content:center;gap:12px;color:#fff;text-decoration:none;text-align:center;padding:16px}
+a.video svg{width:72px;height:72px}
+.panel{background:var(--panel);padding:20px;border-radius:14px}
+.split{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+.quiz{max-width:760px}
+.stem{font-size:18px;line-height:1.55}
+.opts{display:grid;gap:10px;margin-block:18px;padding:0;border:0}
+.opts button{justify-content:flex-start;text-align:start;border-radius:12px;border-color:var(--line);color:var(--ink);font-weight:400;line-height:1.4;gap:12px;opacity:1}
+.opts b{font-weight:700;flex:none;width:1.2em}
+.opts .state{margin-inline-start:auto;font-size:14px;font-weight:500;flex:none}
+.opts button:not(:disabled):hover,.opts .sel{border-color:var(--strong)}
+.opts .sel{background:var(--panel)}
+.opts .right{border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--bg))}.opts .right .state{color:var(--good)}
+.opts .wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--bg))}.opts .wrong .state{color:var(--bad)}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--strong)}
+.score{font-size:clamp(56px,14vw,96px);line-height:1;font-weight:700}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding-block:14px;font-weight:500}details>div{padding-bottom:18px}
+.clock{font-variant-numeric:tabular-nums;font-weight:500}
+@media(min-width:900px){
+  .hero .in{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:56px}
+  .hero{padding-block:44px 52px}
+  .lecture{grid-template-columns:minmax(0,7fr) minmax(0,4fr);gap:36px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:36px;align-items:start}.two>*+*{margin-top:0}
+}
+@media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
+main:focus-visible,#stem:focus-visible{outline:0;box-shadow:none}
