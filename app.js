@@ -12,7 +12,20 @@ const bySlug = Object.fromEntries(lectures.map(l => [l.slug, l]));
 const questions = {};
 for (const l of lectures) (QUESTIONS[l.id] || []).forEach(([stem, right, wrong, why], i) => {
   const id = `${l.id}#${i}`;
-  questions[id] = {id, stem, right, why, lecture: l, options: shuffle([right, ...wrong], id)};
+  questions[id] = {id, set: 'lectures', subject: l.course.name, stem, right, why, lecture: l, options: shuffle([right, ...wrong], id)};
+});
+// The Cohort set is large, so it loads the first time practice needs it.
+const SETS = {lectures: 'MedicoBoy lectures', cohort: 'Cohort Step 1'};
+let cohort;
+const loadCohort = () => cohort ||= new Promise((ok, no) => {
+  const tag = document.createElement('script');
+  tag.src = 'cohort.js'; tag.onload = ok; tag.onerror = () => { cohort = null; tag.remove(); no(); };
+  document.body.append(tag);
+}).then(() => {
+  for (const q of window.COHORT.questions) {
+    const id = `cohort:${q.id}`;
+    questions[id] = {...q, id, set: 'cohort', right: q.options[q.right][0], reasons: Object.fromEntries(q.options), options: shuffle(q.options.map(o => o[0]), id)};
+  }
 });
 const qids = l => Object.keys(questions).filter(id => questions[id].lecture === l);
 
@@ -146,25 +159,52 @@ function start(ids, exam, back) {
   save(); go('practice');
 }
 
-function practice() {
+async function practice() {
+  const known = () => state.session?.ids.every(id => questions[id]);
+  let failed = false;
+  if (!window.COHORT && !known()) {
+    app.innerHTML = '<div class="wrap"><p role="status">Loading questions…</p></div>';
+    try { await loadCohort(); } catch { failed = true; }
+    if (location.hash !== '#practice') return;
+  }
+  if (state.session && !known()) {
+    if (!failed) state.session = null; // a later version dropped one of its questions
+    else {
+      app.innerHTML = '<div class="wrap quiz stack"><h1>Your set could not load</h1><p>Connect to the internet, then try again. Your answers so far are saved.</p><button id="reload" class="main">Try again</button></div>';
+      document.getElementById('reload').onclick = practice; return;
+    }
+  }
   if (state.session) return state.session.done ? results() : question();
-  const m = missed().length, u = unseen().length, all = Object.keys(questions).length;
+  const m = missed().length, u = unseen().length, all = Object.keys(questions).length, count = set => Object.values(questions).filter(q => q.set === set).length;
   app.innerHTML = `<div class="wrap quiz stack"><h1>Practice questions</h1>
   <p>${all - u} of ${all} questions tried${all - u ? `, ${all - u - m} correct at the last attempt` : ''}.</p>
   ${m ? `<div class="panel split" style="align-items:center"><div><h2>${plural(m, 'question')} to review</h2><p>You got ${m === 1 ? 'this one' : 'these'} wrong last time.</p></div><button id="review" class="main">Review missed</button></div>` : ''}
   <form id="set" class="stack">
     <h2>New set</h2>
-    <div><label for="course">Subject</label><select id="course"><option value="">All subjects</option>${COURSES.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+    <div><label for="bank">Questions from</label><select id="bank">${Object.entries(SETS).filter(([k]) => count(k)).map(([k, name]) => `<option value="${k}">${name} (${count(k)})</option>`).join('')}</select>
+      <p class="soft" id="about"></p></div>
+    <div><label for="course">Subject</label><select id="course"></select></div>
     <div><label for="count">Number of questions</label><select id="count"><option>10</option><option>20</option><option>40</option></select></div>
     <label class="check" for="fresh"><input type="checkbox" id="fresh" checked>Put questions I have not tried first</label>
     <label class="check" for="exam"><input type="checkbox" id="exam">Exam mode: 90 seconds per question, answers at the end</label>
     <button class="main">Start set</button>
-  </form></div>`;
+  </form>
+  <div><h2>Official samples</h2><p style="margin:8px 0 14px">The exam's own makers offer more than 100 free Step 1 questions, as a PDF and in the test software.</p>
+    <a class="btn" href="https://www.usmle.org/exam-resources/step-1-materials/step-1-sample-test-questions" target="_blank" rel="noopener">Open on usmle.org</a></div></div>`;
   if (m) document.getElementById('review').onclick = () => start(shuffle(missed()), false);
+  const v = id => document.getElementById(id);
+  const inBank = () => Object.values(questions).filter(q => q.set === v('bank').value);
+  (v('bank').onchange = () => {
+    const n = {}; inBank().forEach(q => n[q.subject] = (n[q.subject] || 0) + 1);
+    const names = Object.keys(n); if (v('bank').value === 'cohort') names.sort();
+    v('course').innerHTML = `<option value="">All subjects</option>${names.map(s => `<option value="${esc(s)}">${esc(s)} (${n[s]})</option>`).join('')}`;
+    v('about').innerHTML = v('bank').value === 'cohort'
+      ? `Open Step 1 practice across all systems. Questions by <a href="${window.COHORT.url}">MD3 contributors</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.`
+      : `Three questions on each lecture, written by AI for this app.${window.COHORT ? '' : ' The Cohort set needs a connection the first time.'}`;
+  })();
   document.getElementById('set').onsubmit = e => {
     e.preventDefault();
-    const v = id => document.getElementById(id);
-    let pool = shuffle(Object.keys(questions).filter(id => !v('course').value || questions[id].lecture.course.id === v('course').value));
+    let pool = shuffle(inBank().filter(q => !v('course').value || q.subject === v('course').value).map(q => q.id));
     if (v('fresh').checked) pool = [...pool.filter(id => !(id in state.answers)), ...pool.filter(id => id in state.answers)];
     start(shuffle(pool.slice(0, +v('count').value)), v('exam').checked);
   };
@@ -176,14 +216,24 @@ function options(q, pick, reveal) {
     return `<button data-i="${i}" ${reveal ? 'disabled' : `aria-pressed="${o === pick}"`} class="${right ? 'right' : wrong ? 'wrong' : o === pick ? 'sel' : ''}"><b>${'ABCDEF'[i]}</b><span>${esc(o)}</span>${right ? '<span class="state">Correct</span>' : wrong ? '<span class="state">Your answer</span>' : ''}</button>`;
   }).join('')}</div>`;
 }
-const why = q => `<div class="panel"><p>${esc(q.why)}</p><p style="margin-top:12px"><a href="#${q.lecture.slug}">Lecture: ${esc(q.lecture.title)}</a></p></div>`;
+const why = q => q.set === 'cohort'
+  ? `<div class="panel stack"><p>${esc(q.reasons[q.right])}</p>${q.note ? `<p><b>Note from this app:</b> ${esc(q.note)}</p>` : ''}
+    <div><h3>Why not the others</h3><dl>${q.options.filter(o => o !== q.right).map(o => `<dt>${esc(o)}</dt><dd>${esc(q.reasons[o])}</dd>`).join('')}</dl></div>
+    <p class="soft">Reference: <a href="${esc(q.source[1])}">${esc(q.source[0])}</a><br>Question: <a href="${window.COHORT.url}">MD3 contributors</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></div>`
+  : `<div class="panel"><p>${esc(q.why)}</p><p style="margin-top:12px"><a href="#${q.lecture.slug}">Lecture: ${esc(q.lecture.title)}</a></p></div>`;
+// A stem is paragraphs, and now and then a table of results written with | between cells.
+const stemHTML = q => q.stem.split(/\n{2,}/).map(part => {
+  if (!part.startsWith('|')) return `<p>${esc(part)}</p>`;
+  const [head, , ...rows] = part.split('\n').map(line => line.replace(/^\||\|$/g, '').split('|').map(c => esc(c.trim())));
+  return `<table><thead><tr>${head.map(c => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}).join('') + (q.image ? `<figure><img src="${esc(q.image.src)}" alt="${esc(q.image.alt)}" width="960" height="360"><figcaption class="soft"><a href="${esc(q.image.url)}">${esc(q.image.credit)}</a>. <a href="${esc(q.image.licence)}">Image license</a></figcaption></figure>` : '');
 
 function question() {
   const s = state.session, q = questions[s.ids[s.i]], pick = s.picks[q.id], reveal = !s.exam && pick !== undefined, last = s.i === s.ids.length - 1;
   app.innerHTML = `<div class="wrap quiz stack">
-  <div class="split"><span>Question ${s.i + 1} of ${s.ids.length}</span>${s.exam ? '<span class="clock" id="clock" role="timer"></span>' : ''}</div>
+  <div class="split"><h1 class="count" id="stem" tabindex="-1">Question ${s.i + 1} of ${s.ids.length}</h1>${s.exam ? '<span class="clock" id="clock" role="timer"></span>' : ''}</div>
   <div class="bar"><i style="width:${(s.i + (pick !== undefined)) / s.ids.length * 100}%"></i></div>
-  <h1 class="stem" style="font-weight:400;letter-spacing:0;text-wrap:wrap;font-size:18px;line-height:1.55" id="stem" tabindex="-1">${esc(q.stem)}</h1>
+  <div class="stem">${stemHTML(q)}</div>
   ${options(q, pick, reveal)}
   <div role="status">${reveal ? `<h2 style="margin-bottom:12px">${pick === q.right ? 'Correct' : 'Not quite'}</h2>${why(q)}` : ''}</div>
   <div class="split"><div class="row">${s.i ? '<button id="back">Back</button>' : ''}<button id="next" class="main" ${!s.exam && !reveal ? 'disabled' : ''}>${last ? 'Finish set' : 'Next question'}</button></div>
@@ -225,7 +275,7 @@ function results() {
   app.innerHTML = `<div class="wrap quiz stack"><h1>${wrong.length ? 'Set finished' : 'All correct'}</h1>
   <p><span class="score">${Math.round(right / shown.length * 100)}%</span><br>${right} of ${plural(shown.length, 'question')} correct</p>
   <div class="row">${wrong.length ? '<button id="again" class="main">Retry missed</button>' : ''}<button id="close" class="${wrong.length ? '' : 'main'}">${s.back === 'practice' ? 'New set' : 'Back to lecture'}</button></div>
-  <div>${shown.map(id => { const q = questions[id]; return `<details><summary>${s.picks[id] === q.right ? 'Correct' : s.picks[id] === undefined ? 'Skipped' : 'Missed'}: ${esc(q.stem.slice(0, 90))}…</summary><div><p>${esc(q.stem)}</p>${options(q, s.picks[id], true)}${why(q)}</div></details>`; }).join('')}</div></div>`;
+  <div>${shown.map(id => { const q = questions[id]; return `<details><summary>${s.picks[id] === q.right ? 'Correct' : s.picks[id] === undefined ? 'Skipped' : 'Missed'}: ${esc(q.stem.slice(0, 90))}…</summary><div><div class="stem">${stemHTML(q)}</div>${options(q, s.picks[id], true)}${why(q)}</div></details>`; }).join('')}</div></div>`;
   if (wrong.length) document.getElementById('again').onclick = () => start(shuffle(wrong), false, s.back);
   document.getElementById('close').onclick = () => { state.session = null; save(); go(s.back); };
 }
@@ -294,8 +344,7 @@ function route() {
 }
 addEventListener('hashchange', () => { route(); app.focus({preventScroll: true}); });
 addEventListener('resize', drawPath);
-// A saved set can name questions that a later version dropped.
-if (state.session && !state.session.ids?.every(id => questions[id])) state.session = null;
+if (!Array.isArray(state.session?.ids)) state.session = null;
 route();
 if (!inArtifact && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

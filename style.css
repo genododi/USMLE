@@ -72,7 +72,8 @@ a.video svg{width:72px;height:72px}
 .opts button{justify-content:flex-start;text-align:start;border-radius:12px;border-color:var(--line);color:var(--ink);font-weight:400;line-height:1.4;gap:12px;opacity:1}
 .opts b{font-weight:700;flex:none;width:1.2em}
 .opts .state{margin-inline-start:auto;font-size:14px;font-weight:500;flex:none}
-.opts button:not(:disabled):hover,.opts .sel{border-color:var(--strong)}
+.opts .sel{border-color:var(--strong)}
+@media(hover:hover){.opts button:not(:disabled):hover{border-color:var(--strong)}}
 .opts .sel{background:var(--panel)}
 .opts .right{border-color:var(--good);background:color-mix(in srgb,var(--good) 12%,var(--bg))}.opts .right .state{color:var(--good)}
 .opts .wrong{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,var(--bg))}.opts .wrong .state{color:var(--bad)}
@@ -88,3 +89,8 @@ details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding-block
 }
 @media(prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
 main:focus-visible,#stem:focus-visible{outline:0;box-shadow:none}
+.count{font-size:16px;font-weight:500;letter-spacing:0;line-height:1.5}
+.stem>*+*{margin-top:14px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line)}
+figure{margin:0}figure img{display:block;width:100%;height:auto;background:#fff}figcaption{font-size:14px;margin-top:6px}
+dl{margin:8px 0 0}dt{font-weight:500;margin-top:10px}dd{margin:0}

@@ -1,8 +1,8 @@
 // Run with: node --test
 const test = require('node:test'), assert = require('node:assert');
 global.window = {};
-require('../lectures.js'); require('../questions.js');
-const {COURSES, QUESTIONS} = window, ids = COURSES.flatMap(c => c.lectures.map(l => l.id));
+require('../lectures.js'); require('../questions.js'); require('../cohort.js');
+const {COURSES, QUESTIONS, COHORT} = window, ids = COURSES.flatMap(c => c.lectures.map(l => l.id));
 
 test('every lecture is unique and has a title and length', () => {
   assert.equal(new Set(ids).size, ids.length);
@@ -17,5 +17,18 @@ test('every question belongs to a lecture and is well formed', () => {
       assert.equal(new Set([right, ...wrong]).size, wrong.length + 1, stem);
       assert.doesNotMatch(why, /\b(option|choice|answer) [A-F]\b/i);
     }
+  }
+});
+test('every Cohort question is well formed, credited and has its image', () => {
+  const fs = require('node:fs'), path = require('node:path'), sw = fs.readFileSync(path.join(__dirname, '../sw.js'), 'utf8');
+  assert.equal(new Set(COHORT.questions.map(q => q.id)).size, COHORT.questions.length);
+  for (const q of COHORT.questions) {
+    assert.ok(q.stem && q.subject, q.id);
+    assert.equal(q.options.length, 5, q.id);
+    assert.equal(new Set(q.options.map(o => o[0])).size, 5, q.id);
+    assert.ok(q.options.every(o => o[0] && o[1]), q.id);
+    assert.ok(q.options[q.right], q.id);
+    assert.ok(q.source[0] && q.source[1].startsWith('https://'), q.id);
+    if (q.image) { assert.ok(fs.existsSync(path.join(__dirname, '..', q.image.src)), q.id); assert.ok(q.image.credit && sw.includes(q.image.src), q.id); }
   }
 });
