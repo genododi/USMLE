@@ -14,19 +14,22 @@ for (const l of lectures) (QUESTIONS[l.id] || []).forEach(([stem, right, wrong, 
   const id = `${l.id}#${i}`;
   questions[id] = {id, set: 'lectures', subject: l.course.name, stem, right, why, lecture: l, options: shuffle([right, ...wrong], id)};
 });
-// The Cohort set is large, so it loads the first time practice needs it.
-const SETS = {lectures: 'MedicoBoy lectures', cohort: 'Cohort Step 1'};
-let cohort;
-const loadCohort = () => cohort ||= new Promise((ok, no) => {
+// The other sets are large, so they load the first time practice needs them.
+const SETS = {lectures: 'MedicoBoy lectures', cohort: 'Cohort Step 1', oet: 'OET project'};
+const add = (set, q) => {
+  const id = `${set}:${q.id}`;
+  questions[id] = {...q, id, set, right: q.options[q.right][0], reasons: Object.fromEntries(q.options), options: shuffle(q.options.map(o => o[0]), id)};
+};
+const loads = {};
+const load = (file, then) => loads[file] ||= new Promise((ok, no) => {
   const tag = document.createElement('script');
-  tag.src = 'cohort.js'; tag.onload = ok; tag.onerror = () => { cohort = null; tag.remove(); no(); };
+  tag.src = file; tag.onload = ok; tag.onerror = () => { delete loads[file]; tag.remove(); no(); };
   document.body.append(tag);
-}).then(() => {
-  for (const q of window.COHORT.questions) {
-    const id = `cohort:${q.id}`;
-    questions[id] = {...q, id, set: 'cohort', right: q.options[q.right][0], reasons: Object.fromEntries(q.options), options: shuffle(q.options.map(o => o[0]), id)};
-  }
-});
+}).then(then);
+const loadSets = async () => {
+  const done = await Promise.allSettled([load('cohort.js', () => window.COHORT.questions.forEach(q => add('cohort', q))), load('oet.js', () => window.OET.forEach(q => add('oet', q)))]);
+  if (done.some(d => d.status === 'rejected')) throw 0;
+};
 const qids = l => Object.keys(questions).filter(id => questions[id].lecture === l);
 
 // ---------- Saved state ----------
@@ -130,7 +133,7 @@ function lecture(l) {
   <div class="lecture"><div class="stack">
     ${embeds
       ? `<iframe class="video" src="https://www.youtube-nocookie.com/embed/${l.id}?rel=0&playsinline=1" title="${esc(l.title)}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`
-      : `<a class="video" href="${url}" target="_blank" rel="noopener"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="#ffd02e"/><path d="M29 22v28l22-14z" fill="#2c1852"/></svg><span>Watch on YouTube (${esc(l.len)})</span></a>`}
+      : `<a class="video" href="${url}" target="_blank" rel="noopener"><svg viewBox="0 0 72 72" aria-hidden="true"><circle cx="36" cy="36" r="36" fill="#ffd02e"/><path d="M29 22v28l22-14z" fill="#2c1852"/></svg><span>Watch on YouTube (${esc(l.len)})</span></a>${inArtifact ? '<p class="soft">This preview cannot play YouTube videos in the page. They do play here once the app has its own web address.</p>' : ''}`}
     <div class="row"><button id="watched" class="${state.watched[l.id] ? '' : 'main'}">${state.watched[l.id] ? 'Mark as not watched' : 'Mark as watched'}</button>
       ${embeds ? `<a class="btn" href="${url}" target="_blank" rel="noopener">Open in YouTube</a>` : ''}
       ${l.course.pdf ? `<a class="btn" href="#files">Course PDF</a>` : ''}</div>
@@ -162,9 +165,9 @@ function start(ids, exam, back) {
 async function practice() {
   const known = () => state.session?.ids.every(id => questions[id]);
   let failed = false;
-  if (!window.COHORT && !known()) {
+  if (!(window.COHORT && window.OET) && !known()) {
     app.innerHTML = '<div class="wrap"><p role="status">Loading questions…</p></div>';
-    try { await loadCohort(); } catch { failed = true; }
+    try { await loadSets(); } catch { failed = true; }
     if (location.hash !== '#practice') return;
   }
   if (state.session && !known()) {
@@ -189,8 +192,8 @@ async function practice() {
     <label class="check" for="exam"><input type="checkbox" id="exam">Exam mode: 90 seconds per question, answers at the end</label>
     <button class="main">Start set</button>
   </form>
-  <div><h2>Official samples</h2><p style="margin:8px 0 14px">The exam's own makers offer more than 100 free Step 1 questions, as a PDF and in the test software.</p>
-    <a class="btn" href="https://www.usmle.org/exam-resources/step-1-materials/step-1-sample-test-questions" target="_blank" rel="noopener">Open on usmle.org</a></div></div>`;
+  <div><h2>Official samples</h2><p style="margin:8px 0 14px">The exam's own makers offer more than 100 free questions each for Step 1 and Step 2 CK, as a PDF and in the test software. They open on usmle.org.</p>
+    <div class="row"><a class="btn" href="https://www.usmle.org/exam-resources/step-1-materials/step-1-sample-test-questions" target="_blank" rel="noopener">Step 1 samples</a><a class="btn" href="https://www.usmle.org/exam-resources/step-2-ck-materials/step-2-ck-sample-test-questions" target="_blank" rel="noopener">Step 2 CK samples</a></div></div></div>`;
   if (m) document.getElementById('review').onclick = () => start(shuffle(missed()), false);
   const v = id => document.getElementById(id);
   const inBank = () => Object.values(questions).filter(q => q.set === v('bank').value);
@@ -198,9 +201,9 @@ async function practice() {
     const n = {}; inBank().forEach(q => n[q.subject] = (n[q.subject] || 0) + 1);
     const names = Object.keys(n); if (v('bank').value === 'cohort') names.sort();
     v('course').innerHTML = `<option value="">All subjects</option>${names.map(s => `<option value="${esc(s)}">${esc(s)} (${n[s]})</option>`).join('')}`;
-    v('about').innerHTML = v('bank').value === 'cohort'
-      ? `Open Step 1 practice across all systems. Questions by <a href="${window.COHORT.url}">MD3 contributors</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.`
-      : `Three questions on each lecture, written by AI for this app.${window.COHORT ? '' : ' The Cohort set needs a connection the first time.'}`;
+    v('about').innerHTML = v('bank').value === 'oet' ? 'Clinical cases for Step 1, Step 2 CK and Step 3 from the OET project, corrected for this app.'
+      : v('bank').value === 'cohort' ? `Open Step 1 practice across all systems. Questions by <a href="${window.COHORT.url}">MD3 contributors</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.`
+      : `Three questions on each lecture, written by AI for this app.${window.COHORT && window.OET ? '' : ' The other sets need a connection the first time.'}`;
   })();
   document.getElementById('set').onsubmit = e => {
     e.preventDefault();
@@ -216,10 +219,10 @@ function options(q, pick, reveal) {
     return `<button data-i="${i}" ${reveal ? 'disabled' : `aria-pressed="${o === pick}"`} class="${right ? 'right' : wrong ? 'wrong' : o === pick ? 'sel' : ''}"><b>${'ABCDEF'[i]}</b><span>${esc(o)}</span>${right ? '<span class="state">Correct</span>' : wrong ? '<span class="state">Your answer</span>' : ''}</button>`;
   }).join('')}</div>`;
 }
-const why = q => q.set === 'cohort'
-  ? `<div class="panel stack"><p>${esc(q.reasons[q.right])}</p>${q.note ? `<p><b>Note from this app:</b> ${esc(q.note)}</p>` : ''}
+const why = q => q.reasons
+  ? `<div class="panel stack"><p>${esc(q.reasons[q.right])}</p>${q.why ? `<p>${esc(q.why)}</p>` : ''}${q.note ? `<p><b>Note from this app:</b> ${esc(q.note)}</p>` : ''}
     <div><h3>Why not the others</h3><dl>${q.options.filter(o => o !== q.right).map(o => `<dt>${esc(o)}</dt><dd>${esc(q.reasons[o])}</dd>`).join('')}</dl></div>
-    <p class="soft">Reference: <a href="${esc(q.source[1])}">${esc(q.source[0])}</a><br>Question: <a href="${window.COHORT.url}">MD3 contributors</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p></div>`
+    ${q.set === 'cohort' ? `<p class="soft">Reference: <a href="${esc(q.source[1])}">${esc(q.source[0])}</a><br>Question: <a href="${window.COHORT.url}">MD3 contributors</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>` : '<p class="soft">Question: OET project, corrected for this app.</p>'}</div>`
   : `<div class="panel"><p>${esc(q.why)}</p><p style="margin-top:12px"><a href="#${q.lecture.slug}">Lecture: ${esc(q.lecture.title)}</a></p></div>`;
 // A stem is paragraphs, and now and then a table of results written with | between cells.
 const stemHTML = q => q.stem.split(/\n{2,}/).map(part => {
