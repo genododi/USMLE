@@ -94,3 +94,4 @@ main:focus-visible,#stem:focus-visible{outline:0;box-shadow:none}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;padding:8px 10px;border-bottom:1px solid var(--line)}
 figure{margin:0}figure img{display:block;width:100%;height:auto;background:#fff}figcaption{font-size:14px;margin-top:6px}
 dl{margin:8px 0 0}dt{font-weight:500;margin-top:10px}dd{margin:0}
+.own{align-items:center;overflow-wrap:anywhere}

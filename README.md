@@ -9,7 +9,7 @@ A study app for USMLE Step 1 built around [MedicoBoy](https://www.youtube.com/@m
   - 45 from the OET project, 15 each for Step 1, Step 2 CK and Step 3.
 - Links to the official Step 1 and Step 2 CK sample questions on usmle.org.
 - Notes and watched lectures, saved in your browser, with a backup file to move them.
-- Links to the official course PDFs on Telegram. Add a downloaded PDF to open it from the app.
+- Links to the official course PDFs on Telegram. Add a downloaded PDF to open it from the app. Add your own PDFs too. They stay in your browser and never go into this repository.
 - Works offline once opened, except for videos.
 
 The app is unofficial. Lectures and PDFs belong to MedicoBoy and are linked, not copied. The lecture questions were written by AI, and the OET project questions were corrected with AI. No physician has checked any question set for this app.

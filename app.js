@@ -297,6 +297,9 @@ async function files() {
   <div class="two stack">${COURSES.filter(c => c.pdf).map(c => `<section class="panel stack"><div><h2>${esc(c.name)}</h2><p class="soft">${esc(c.pdf.name)}, ${esc(c.pdf.size)}</p></div>
     <div class="row"><a class="btn ${have.includes(c.id) ? '' : 'main'}" href="${c.pdf.url}" target="_blank" rel="noopener">Get it on Telegram</a>
     ${inArtifact ? '' : have.includes(c.id) ? `<button class="main" data-open="${c.id}">Open PDF</button><button data-drop="${c.id}">Remove</button>` : `<button data-add="${c.id}">Add downloaded PDF</button>`}</div></section>`).join('')}</div>
+  ${inArtifact ? '' : `<section class="panel stack"><div><h2>Your own PDFs</h2><p class="soft">Add a book or notes you have. They stay in this browser on this device and are not uploaded.</p></div>
+    ${have.filter(k => k.startsWith('own:')).map(k => `<div class="split own"><span>${esc(k.slice(4))}</span><div class="row"><button class="main" data-open="${esc(k)}">Open PDF</button><button data-drop="${esc(k)}">Remove</button></div></div>`).join('')}
+    <div class="row"><button data-add="own:">Add a PDF</button></div></section>`}
   <p id="msg" role="status"></p><input type="file" id="pick" accept="application/pdf,.pdf" hidden aria-label="PDF file">
   <h2>MedicoBoy elsewhere</h2>
   <div class="row"><a class="btn" href="https://www.youtube.com/@medicoboy00">YouTube</a><a class="btn" href="https://t.me/MedicoBoy00">Telegram</a><a class="btn" href="https://www.youtube.com/shorts/uR0EY5hoaS8">Short: how to study microbiology</a></div>
@@ -308,8 +311,12 @@ async function files() {
   app.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { target = b.dataset.add; $('pick').click(); });
   $('pick').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    if (await f.slice(0, 5).text() !== '%PDF-') return msg('That file is not a PDF. Choose the PDF you downloaded from Telegram.');
-    try { await store('readwrite', s => s.put(f, target)); await files(); $('msg').textContent = 'PDF added.'; }
+    if (await f.slice(0, 5).text() !== '%PDF-') return msg('That file is not a PDF. Choose a file that ends in .pdf.');
+    $('msg').textContent = 'Adding the PDF…';
+    try {
+      await navigator.storage?.persist?.(); // asks the browser not to clear the PDFs when space runs low
+      await store('readwrite', s => s.put(f, target === 'own:' ? target + f.name : target)); await files(); $('msg').textContent = 'PDF added.';
+    }
     catch { msg('This browser could not store the PDF. Free some space, or leave private browsing, and try again.'); }
   };
   app.querySelectorAll('[data-drop]').forEach(b => b.onclick = async () => { await store('readwrite', s => s.delete(b.dataset.drop)); files(); });
