@@ -213,10 +213,10 @@ async function practice() {
   };
 }
 
-function options(q, pick, reveal) {
+function options(q, pick, reveal, cut = []) {
   return `<div class="opts" role="group" aria-label="Answers">${q.options.map((o, i) => {
     const right = reveal && o === q.right, wrong = reveal && o === pick && !right;
-    return `<button data-i="${i}" ${reveal ? 'disabled' : `aria-pressed="${o === pick}"`} class="${right ? 'right' : wrong ? 'wrong' : o === pick ? 'sel' : ''}"><b>${'ABCDEF'[i]}</b><span>${esc(o)}</span>${right ? '<span class="state">Correct</span>' : wrong ? '<span class="state">Your answer</span>' : ''}</button>`;
+    return `<button data-i="${i}" ${reveal || cut.includes(o) ? 'disabled' : `aria-pressed="${o === pick}"`} class="${right ? 'right' : wrong ? 'wrong' : cut.includes(o) ? 'out' : o === pick ? 'sel' : ''}"><b>${'ABCDEF'[i]}</b><span>${esc(o)}</span>${right ? '<span class="state">Correct</span>' : wrong ? '<span class="state">Your answer</span>' : ''}</button>`;
   }).join('')}</div>`;
 }
 const why = q => q.reasons
@@ -277,10 +277,143 @@ function results() {
   const shown = s.exam ? s.ids : s.ids.filter(id => id in s.picks), wrong = shown.filter(id => s.picks[id] !== questions[id].right);
   app.innerHTML = `<div class="wrap quiz stack"><h1>${wrong.length ? 'Set finished' : 'All correct'}</h1>
   <p><span class="score">${Math.round(right / shown.length * 100)}%</span><br>${right} of ${plural(shown.length, 'question')} correct</p>
-  <div class="row">${wrong.length ? '<button id="again" class="main">Retry missed</button>' : ''}<button id="close" class="${wrong.length ? '' : 'main'}">${s.back === 'practice' ? 'New set' : 'Back to lecture'}</button></div>
+  <div class="row">${wrong.length ? '<button id="again" class="main">Retry missed</button>' : ''}<button id="close" class="${wrong.length ? '' : 'main'}">${s.back === 'practice' ? 'New set' : s.back === 'game' ? 'Back to game' : 'Back to lecture'}</button></div>
   <div>${shown.map(id => { const q = questions[id]; return `<details><summary>${s.picks[id] === q.right ? 'Correct' : s.picks[id] === undefined ? 'Skipped' : 'Missed'}: ${esc(q.stem.slice(0, 90))}…</summary><div><div class="stem">${stemHTML(q)}</div>${options(q, s.picks[id], true)}${why(q)}</div></details>`; }).join('')}</div></div>`;
   if (wrong.length) document.getElementById('again').onclick = () => start(shuffle(wrong), false, s.back);
   document.getElementById('close').onclick = () => { state.session = null; save(); go(s.back); };
+}
+
+// ---------- Game ----------
+const G = window.GAME;
+const SHORT = {Biochemistry: 'Biochem', 'Biostatistics and epidemiology': 'Stats', Cardiovascular: 'Cardio', Endocrine: 'Endo', Gastrointestinal: 'GI', Hematology: 'Heme', Immunology: 'Immune',
+  Musculoskeletal: 'Muscle', Neurology: 'Neuro', 'Psychiatry and behavior': 'Psych', Reproductive: 'Repro', Respiratory: 'Lungs', 'General physiology': 'Physio', Microbiology: 'Micro', 'Clinical cases': 'Cases'};
+const area = q => q.set === 'oet' ? 'Clinical cases' : q.subject.startsWith('Microbiology') ? 'Microbiology' : q.subject;
+const cellName = (g, i) => g.cells[i].s || 'Your first cell';
+let flash = []; // cells that just changed, animated at the next drawing
+
+function newGame(level) {
+  const pool = {};
+  for (const q of Object.values(questions)) (pool[area(q)] ||= []).push(q.id);
+  // Every subject gets a cell. Spare cells go to the subjects missed most, then to the largest.
+  const names = Object.keys(pool), bad = s => pool[s].filter(id => state.answers[id] === false).length;
+  const extra = [...names].sort((a, b) => bad(b) - bad(a) || pool[b].length - pool[a].length), list = [...names];
+  for (let i = 0; list.length < 18; i++) list.push(extra[i % extra.length]);
+  state.game = G.create(level, shuffle(list).slice(0, 18)); flash = [];
+  save(); game(); scrollTo(0, 0); focusOn('told');
+}
+// Untried questions come first, then missed ones. None repeats in a game until its subject runs out.
+function draw(g, subject) {
+  const all = Object.keys(questions).filter(id => area(questions[id]) === subject), used = new Set(g.log.map(l => l.id)), rest = all.filter(id => !used.has(id));
+  const rank = id => !(id in state.answers) ? 0 : state.answers[id] ? 2 : 1;
+  return shuffle(rest.length ? rest : all).sort((a, b) => rank(a) - rank(b))[0];
+}
+const focusOn = id => document.getElementById(id)?.focus({preventScroll: true});
+
+async function game() {
+  if (!(window.COHORT && window.OET)) {
+    app.innerHTML = '<div class="wrap"><p role="status">Loading questions…</p></div>';
+    try { await loadSets(); } catch {}
+    if (location.hash !== '#game') return;
+  }
+  const g = state.game;
+  if (!g) return intro();
+  if (g.q && !questions[g.q.id]) g.q = null; // its set did not load, so the cell can be picked again
+  const q = g.q && questions[g.q.id], done = q && g.q.pick !== undefined;
+  app.innerHTML = `<div class="wrap game${q ? ' asking' : ''}">
+    <div class="slide"><svg id="slide" role="group" aria-label="Tissue slide with 19 cells"></svg>
+      <ul class="key"><li><i class="k1"></i>Yours ${G.count(g, 1)}</li><li><i class="k2"></i>Infected ${G.count(g, 2)} of ${G.LIMIT}</li></ul></div>
+    <div class="stack side">${q ? asked(g, q, done) : g.over ? ended(g) : told(g)}</div></div>`;
+  slide(g); flash = q && !done ? [] : flash;
+  if (q) wireQuestion(g, q, done); else flash = [];
+  const on = (id, fn) => { const b = document.getElementById(id); if (b) b.onclick = fn; };
+  on('stop', () => { state.game = null; save(); game(); scrollTo(0, 0); });
+  on('more', () => newGame(g.level));
+  on('levels', () => { state.game = null; save(); game(); scrollTo(0, 0); });
+  on('missed', () => start(shuffle([...new Set(g.log.filter(l => questions[l.id] && l.pick !== questions[l.id].right).map(l => l.id))]), false, 'game'));
+}
+
+function intro() {
+  const best = l => state.wins?.[l] ? `Won ${plural(state.wins[l].n, 'time')}. Best: ${plural(state.wins[l].best, 'question')}.` : '';
+  const text = {easy: 'Spreads only when you miss.', medium: 'Also spreads every 4 questions.', hard: 'One more infected cell. Also spreads every 3 questions.'};
+  app.innerHTML = `<div class="wrap game"><div class="slide"><svg id="slide" role="img" aria-label="Example slide: violet cells are yours, yellow cells are infected"></svg></div>
+  <div class="stack side"><h1 id="told" tabindex="-1">Clear the infection</h1>
+    <p class="lead">Every cell on this slide is a USMLE subject. Answer its question and the cell is yours.</p>
+    <ul class="rules"><li>Pick any cell that touches yours.</li><li>Miss a question and the infection spreads to another cell.</li><li>Three right in a row earns an antibody. It removes two wrong answers.</li><li>Clear every infected cell to win. You lose if ${G.LIMIT} are infected at once.</li></ul>
+    <form id="play" class="stack"><fieldset><legend>Level</legend>${Object.entries(G.LEVELS).map(([k, l]) => `<label class="check" for="l-${k}"><input type="radio" name="level" id="l-${k}" value="${k}"${k === (state.level || 'easy') ? ' checked' : ''}><span><b>${l.name}</b><br><span class="soft">${text[k]} ${best(k)}</span></span></label>`).join('')}</fieldset>
+    <button class="main">Start game</button></form></div></div>`;
+  const names = Object.keys(SHORT), demo = G.create('easy', Array.from({length: 18}, (_, i) => names[i % names.length]), () => .3);
+  [4, 5, 8].forEach(i => demo.cells[i].o = 1);
+  slide(demo, true);
+  document.getElementById('play').onsubmit = e => { e.preventDefault(); state.level = e.target.elements.level.value; newGame(state.level); };
+}
+
+function told(g) {
+  const {every, name} = G.LEVELS[g.level], last = g.log.at(-1), left = every - g.turn % every;
+  const news = last ? `${last.pick === questions[last.id]?.right ? `${last.s} is yours.` : `You missed ${last.s}.`}${last.took.length ? ` The infection took ${last.took.join(' and ')}.` : ''}` : 'Your first cell is in the middle.';
+  return `<h1 id="told" tabindex="-1">${g.log.length ? 'Pick your next cell' : 'Pick a cell'}</h1><p role="status">${esc(news)}</p>
+    <p>Choose an outlined cell on the slide.${every ? ` The infection spreads by itself ${left === 1 ? 'after the next question' : `in ${left} questions`}.` : ''}</p>
+    <p>${g.doses ? `<b>${g.doses} ${g.doses === 1 ? 'antibody' : 'antibodies'} ready.</b> ` : ''}${g.streak ? `${g.streak} right in a row.` : ''}</p>
+    <div class="split" style="align-items:center"><span class="soft">${name}, ${plural(g.turn, 'question')} so far</span><button id="stop" style="border-color:transparent">End game</button></div>`;
+}
+
+function asked(g, q, done) {
+  const right = g.q.pick === q.right;
+  return `<h1 class="count" id="stem" tabindex="-1">${esc(area(q))}${g.q.was === 2 ? ', infected cell' : ''}</h1><div class="stem">${stemHTML(q)}</div>${options(q, g.q.pick, done, g.q.cut)}
+    <div role="status">${done ? `<h2 style="margin-bottom:12px">${right ? 'Correct' : 'Not quite'}</h2>${why(q)}` : ''}</div>
+    ${done ? `<button id="on" class="main">${g.over ? 'See the result' : 'Back to the slide'}</button>` : g.doses && !g.q.cut ? `<button id="dose">Use an antibody (${g.doses} left)</button>` : ''}`;
+}
+
+function wireQuestion(g, q, done) {
+  if (done) return document.getElementById('on').onclick = () => { g.q = null; save(); game(); scrollTo(0, 0); focusOn('told'); };
+  const dose = document.getElementById('dose');
+  if (dose) dose.onclick = () => { g.doses--; g.q.cut = shuffle(q.options.filter(o => o !== q.right)).slice(0, 2); save(); game(); focusOn('stem'); };
+  app.querySelectorAll('.opts button').forEach(b => b.onclick = () => {
+    const pick = q.options[b.dataset.i], right = pick === q.right, i = g.q.i, took = G.answer(g, i, right);
+    g.q.pick = pick; state.answers[q.id] = right;
+    g.log.push({id: q.id, pick, s: cellName(g, i), took: took.map(n => cellName(g, n))});
+    if (g.over === 'won') { const w = (state.wins ||= {})[g.level] ||= {n: 0, best: Infinity}; w.n++; w.best = Math.min(w.best ?? Infinity, g.turn); }
+    flash = right ? [i, ...took] : took;
+    const keep = flash; save(); game(); flash = keep; // shown again when a phone returns to the slide
+    focusOn('on');
+  });
+}
+
+function ended(g) {
+  const log = g.log.filter(l => questions[l.id]), wrong = log.filter(l => l.pick !== questions[l.id].right);
+  return `<h1 id="told" tabindex="-1">${g.over === 'won' ? 'Infection cleared' : 'The infection won'}</h1>
+    <p>${G.LEVELS[g.level].name}: ${log.length - wrong.length} of ${plural(log.length, 'question')} correct.${g.over === 'won' && state.wins?.[g.level]?.best === g.turn ? ' That is your quickest win at this level.' : g.over === 'lost' ? ' Read the ones you missed, then try again.' : ''}</p>
+    <div class="row"><button id="more" class="main">Play again</button><button id="levels">Change level</button>${wrong.length ? '<button id="missed">Practice missed</button>' : ''}</div>
+    <div>${log.map(l => { const q = questions[l.id]; return `<details><summary>${l.pick === q.right ? 'Correct' : 'Missed'}: ${esc(q.stem.slice(0, 80))}…</summary><div><div class="stem">${stemHTML(q)}</div>${options(q, l.pick, true)}${why(q)}</div></details>`; }).join('')}</div>`;
+}
+
+// Draws the tissue: hexagons whose shared corners are nudged, so they fit together like real cells.
+function slide(g, still) {
+  const svg = document.getElementById('slide');
+  if (!svg || !svg.clientWidth) return;
+  const w = svg.clientWidth, size = w / 8.9, h = size * 8.2, noise = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k) * 43758.5453; return (v - Math.floor(v) - .5) * size * .26; };
+  const free = i => !still && !g.q && !g.over && G.open(g, i);
+  const out = G.cells.map(([q, r], i) => {
+    const X = 1.732 * (q + r / 2), Y = 1.5 * r, c = g.cells[i], cx = w / 2 + X * size, cy = h / 2 + Y * size;
+    const p = Array.from({length: 6}, (_, k) => {
+      const a = Math.PI / 180 * (60 * k - 90), x = X + Math.cos(a), y = Y + Math.sin(a), kx = Math.round(x * 20), ky = Math.round(y * 20);
+      const px = w / 2 + x * size + noise(kx, ky, 1), py = h / 2 + y * size + noise(kx, ky, 2), d = Math.hypot(cx - px, cy - py);
+      return [px + (cx - px) / d * 3.5, py + (cy - py) / d * 3.5];
+    });
+    const on = (a, b, t) => `${(a[0] + (b[0] - a[0]) * t).toFixed(1)} ${(a[1] + (b[1] - a[1]) * t).toFixed(1)}`;
+    const path = p.map((v, k) => `${k ? 'L' : 'M'}${on(v, p[(k + 5) % 6], .32)}Q${v[0].toFixed(1)} ${v[1].toFixed(1)} ${on(v, p[(k + 1) % 6], .32)}`).join('') + 'Z';
+    const rods = c.o === 2 ? [[-.42, -.42, 25], [.3, -.5, -40], [.02, .52, 10], [-.5, .38, -60]].map(([x, y, a]) => `<rect class="rod" x="${cx + x * size - 5}" y="${cy + y * size - 2}" width="10" height="4" rx="2" transform="rotate(${a} ${cx + x * size} ${cy + y * size})"/>`).join('') : '';
+    const can = free(i), label = `${cellName(g, i)}, ${['free', 'yours', 'infected'][c.o]}`;
+    return `<g class="o${c.o}${can ? ' can' : ''}${flash.includes(i) && !still ? ' new' : ''}" ${can ? `role="button" tabindex="0" data-i="${i}"` : still ? '' : 'role="img"'} aria-label="${esc(label)}"><path d="${path}"/>${rods}<text x="${(p[1][0] + p[2][0] + p[4][0] + p[5][0]) / 4}" y="${cy + 4.5}">${esc(c.s ? SHORT[c.s] || c.s : 'Start')}</text></g>`;
+  });
+  svg.setAttribute('height', h); svg.innerHTML = out.join('');
+  for (const el of svg.children) { // a label wider than its cell shrinks to fit
+    const t = el.lastChild, room = el.firstChild.getBBox().width - 8, n = t.getBBox().width;
+    if (n > room) t.style.fontSize = `${parseFloat(getComputedStyle(t).fontSize) * room / n}px`;
+  }
+  svg.querySelectorAll('.can').forEach(el => {
+    const pick = () => { const i = +el.dataset.i; flash = []; g.q = {i, id: draw(g, g.cells[i].s), was: g.cells[i].o}; save(); game(); scrollTo(0, 0); focusOn('stem'); };
+    el.onclick = pick; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+  });
 }
 
 // ---------- Files ----------
@@ -326,7 +459,7 @@ async function files() {
     if (tab) tab.location = url; else location.href = url;
   });
   $('backup').onclick = () => {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({...state, session: null})], {type: 'application/json'}));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({...state, session: null, game: null})], {type: 'application/json'}));
     a.download = 'usmle-companion-backup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   };
   $('restore').onclick = () => $('json').click();
@@ -346,15 +479,16 @@ async function files() {
 function go(slug) { if (location.hash === '#' + slug) route(); else location.hash = slug; }
 function route() {
   const h = location.hash.slice(1), l = bySlug[h];
-  if (l) lecture(l); else if (h === 'practice') practice(); else if (h === 'files') files(); else home();
+  if (l) lecture(l); else if (h === 'practice') practice(); else if (h === 'game') game(); else if (h === 'files') files(); else home();
   document.querySelectorAll('nav a').forEach(a => {
-    if (a.hash === (['practice', 'files'].includes(h) ? '#' + h : '#home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    if (a.hash === (['practice', 'game', 'files'].includes(h) ? '#' + h : '#home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   scrollTo(0, 0);
 }
 addEventListener('hashchange', () => { route(); app.focus({preventScroll: true}); });
-addEventListener('resize', drawPath);
+addEventListener('resize', () => { drawPath(); if (location.hash === '#game' && document.getElementById('slide')) state.game ? slide(state.game) : game(); });
 if (!Array.isArray(state.session?.ids)) state.session = null;
+if (state.game?.cells?.length !== 19) state.game = null;
 route();
 if (!inArtifact && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

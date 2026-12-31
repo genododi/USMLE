@@ -7,6 +7,7 @@ A study app for USMLE Step 1 built around [MedicoBoy](https://www.youtube.com/@m
   - 111 on the lectures, 3 per lecture.
   - 484 from the open [Cohort](https://github.com/todd866/cohort) Step 1 bank, across all systems, 5 with ECG strips.
   - 45 from the OET project, 15 each for Step 1, Step 2 CK and Step 3.
+- A game: each cell of a tissue slide is a subject. Right answers win cells, misses let an infection spread. Three levels. It uses the same 640 questions, and its rules are in `game.js`.
 - Links to the official Step 1 and Step 2 CK sample questions on usmle.org.
 - Notes and watched lectures, saved in your browser, with a backup file to move them.
 - Links to the official course PDFs on Telegram. Add a downloaded PDF to open it from the app. Add your own PDFs too. They stay in your browser and never go into this repository.

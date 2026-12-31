@@ -1,8 +1,8 @@
 // Run with: node --test
 const test = require('node:test'), assert = require('node:assert');
 global.window = {};
-require('../lectures.js'); require('../questions.js'); require('../cohort.js'); require('../oet.js');
-const {COURSES, QUESTIONS, COHORT, OET} = window, ids = COURSES.flatMap(c => c.lectures.map(l => l.id));
+require('../lectures.js'); require('../questions.js'); require('../cohort.js'); require('../oet.js'); require('../game.js');
+const {COURSES, QUESTIONS, COHORT, OET, GAME} = window, ids = COURSES.flatMap(c => c.lectures.map(l => l.id));
 
 test('every lecture is unique and has a title and length', () => {
   assert.equal(new Set(ids).size, ids.length);
@@ -40,5 +40,26 @@ test('every OET project question is well formed and explained', () => {
     assert.equal(new Set(q.options.map(o => o[0])).size, 5, q.id);
     assert.ok(q.options.every(o => o[0] && o[1]) && q.options[q.right], q.id);
     assert.doesNotMatch(JSON.stringify(q), /Wait\b|let me|\b(option|choice|answer) [A-F]\b/, q.id);
+  }
+});
+test('the game can always be finished and never gets stuck', () => {
+  const fill = Array(18).fill('x');
+  for (const level of Object.keys(GAME.LEVELS)) {
+    let g = GAME.create(level, fill), won = 0;
+    assert.equal(g.cells.length, 19); assert.equal(GAME.count(g, 1), 1); assert.equal(GAME.count(g, 2), GAME.LEVELS[level].start);
+    for (let n = 0; n < 500; n++) {
+      g = GAME.create(level, fill);
+      while (!g.over) {
+        const cells = g.cells.map((_, i) => i).filter(i => GAME.open(g, i));
+        assert.ok(cells.length, 'a move is always possible');
+        GAME.answer(g, cells.find(i => g.cells[i].o === 2) ?? cells[Math.floor(Math.random() * cells.length)], Math.random() < .8);
+        assert.ok(g.turn < 2000);
+      }
+      won += g.over === 'won';
+    }
+    assert.ok(won > 250, `${level}: ${won} of 500 won`);
+    g = GAME.create(level, fill);
+    while (!g.over) GAME.answer(g, g.cells.findIndex((_, i) => GAME.open(g, i)), false);
+    assert.equal(g.over, 'lost');
   }
 });

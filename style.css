@@ -95,3 +95,25 @@ table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:start;
 figure{margin:0}figure img{display:block;width:100%;height:auto;background:#fff}figcaption{font-size:14px;margin-top:6px}
 dl{margin:8px 0 0}dt{font-weight:500;margin-top:10px}dd{margin:0}
 .own{align-items:center;overflow-wrap:anywhere}
+
+/* Game */
+.opts .out{opacity:.45;text-decoration:line-through}
+.game{display:grid;gap:24px}
+.game .side{align-self:start}
+.slide svg{display:block;width:100%;max-width:560px;margin-inline:auto;overflow:visible}
+.slide path{stroke-width:2;stroke-linejoin:round;transition:fill .35s,stroke .35s}
+.slide text{font:500 12px Rubik,system-ui,sans-serif;text-anchor:middle;fill:var(--ink);pointer-events:none}
+.o0 path{fill:var(--pink);stroke:var(--pink)}.o1 path{fill:var(--strong);stroke:var(--strong)}.o1 text{fill:var(--onstrong)}
+.o2 path{fill:var(--mark);stroke:var(--mark)}.o2 text{fill:#2c1852;font-weight:700}.rod{fill:#7a4a00}
+.can{cursor:pointer;outline:0}.can path{stroke:var(--strong);stroke-width:3.5}.can:focus-visible{outline:0;box-shadow:none}.can:focus-visible path{stroke:var(--ink);stroke-width:7}
+@media(hover:hover){.can:hover path{stroke-width:6}}
+.key{list-style:none;padding:0;margin-top:12px;display:flex;justify-content:center;gap:20px;font-size:15px}.key li{display:flex;align-items:center;gap:8px}
+.key i{width:16px;height:16px;border-radius:6px;background:var(--strong)}.key .k2{background:var(--mark)}
+.rules{padding-inline-start:20px}.rules li+li{margin-top:8px}
+fieldset{border:0;padding:0;margin:0}legend{font-weight:700;font-size:17px;padding:0}
+fieldset .check{align-items:start;padding-block:8px}
+input[type=radio]{width:24px;height:24px;min-height:0;padding:0;accent-color:var(--strong);flex:none}
+@media(max-width:899px){.asking .slide{display:none}}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}.slide{position:sticky;top:24px;align-self:start}.slide text{font-size:15px}}
+@media(prefers-reduced-motion:no-preference){.new{animation:take .6s ease-out;transform-box:fill-box;transform-origin:center}@keyframes take{0%{transform:scale(.6)}60%{transform:scale(1.08)}}}
+@media(max-width:359px){.slide text{font-size:11px}}
